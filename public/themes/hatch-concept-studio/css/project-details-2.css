@@ -662,6 +662,14 @@
   overflow: hidden;
 }
 
+/* Mobile: one full card + a peek of the next one (Swiper uses slidesPerView "auto") */
+@media (max-width: 767px) {
+
+  .pd2-slides .swiper-slide {
+    width: calc(100% - 32px);
+  }
+}
+
 .pd2-slides .swiper-slide img {
   display: block;
   width: 100%;

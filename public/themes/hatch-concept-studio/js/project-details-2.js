@@ -713,7 +713,7 @@
       var slidesCount = el.querySelectorAll('.swiper-slide').length;
 
       new Swiper(el, {
-        slidesPerView: 1,
+        slidesPerView: 'auto',
         spaceBetween: 16,
         speed: 700,
         grabCursor: true,
