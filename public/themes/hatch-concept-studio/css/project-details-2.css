@@ -673,7 +673,7 @@
 
   .pd2-slides .swiper-slide {
     /* Smart width: container - carousel gap - the peek that should stay visible */
-    width: calc(81% - var(--pd2-slide-gap) - var(--pd2-slide-peek));
+    width: calc(100% - var(--pd2-slide-gap) - var(--pd2-slide-peek));
   }
 }
 
