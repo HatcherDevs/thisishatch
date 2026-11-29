@@ -657,16 +657,23 @@
   overflow: hidden;
 }
 
+/* Mobile slider: one full card + a proportional peek of the next card.
+   --pd2-slide-gap must stay in sync with Swiper's mobile spaceBetween (project-details-2.js). */
+.pd2-slides {
+  --pd2-slide-gap: 16px;
+  --pd2-slide-peek: clamp(22px, 7.5%, 60px);
+}
+
 .pd2-slides .swiper-slide {
   height: auto;
   overflow: hidden;
 }
 
-/* Mobile: one full card + a peek of the next one (Swiper uses slidesPerView "auto") */
 @media (max-width: 767px) {
 
   .pd2-slides .swiper-slide {
-    width: calc(100% - 32px);
+    /* Smart width: container - carousel gap - the peek that should stay visible */
+    width: calc(81% - var(--pd2-slide-gap) - var(--pd2-slide-peek));
   }
 }
 
