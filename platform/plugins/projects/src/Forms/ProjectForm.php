@@ -73,6 +73,17 @@ class ProjectForm extends FormAbstract
                     ->allowedShortcodes()
             )
             ->add(
+                'preview_action',
+                HtmlField::class,
+                HtmlFieldOption::make()->content(
+                    $model instanceof Project && $model->exists
+                        ? '<div class="mb-3"><button type="button" class="btn btn-outline-primary" data-project-preview data-preview-url="'.e(route('projects.preview', $model->getKey())).'">'.
+                            e(trans('plugins/projects::projects.preview_in_new_tab')).
+                            '</button></div>'
+                        : ''
+                )
+            )
+            ->add(
                 'highlight',
                 OnOffCheckboxField::class,
                 OnOffFieldOption::make()

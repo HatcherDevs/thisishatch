@@ -21,6 +21,54 @@ $(() => {
     const $shortcodeListModal = $('#shortcode-list-modal')
     const $shortcodeFormModal = $('#shortcode-modal')
 
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-project-preview]')
+
+        if (!button) {
+            return
+        }
+
+        event.preventDefault()
+
+        const sourceForm = button.closest('form')
+
+        if (!sourceForm) {
+            return
+        }
+
+        const previewForm = document.createElement('form')
+        previewForm.method = 'post'
+        previewForm.action = button.dataset.previewUrl
+        previewForm.target = '_blank'
+        previewForm.setAttribute('rel', 'noopener noreferrer')
+        previewForm.hidden = true
+
+        const appendField = (name, value) => {
+            const input = document.createElement('input')
+            input.type = 'hidden'
+            input.name = name
+            input.value = value ?? ''
+            previewForm.appendChild(input)
+        }
+
+        appendField('_token', sourceForm.querySelector('[name="_token"]')?.value)
+
+        const editor = window.EDITOR?.CKEDITOR?.content
+
+            ;['title', 'image', 'cover', 'year', 'tagline', 'content', 'category_id', 'tag_names'].forEach((name) => {
+                const field = sourceForm.querySelector('[name="' + name + '"]')
+                const value = name === 'content' && typeof editor?.getData === 'function'
+                    ? editor.getData()
+                    : field?.value
+
+                appendField(name, value)
+            })
+
+        document.body.appendChild(previewForm)
+        previewForm.submit()
+        window.setTimeout(() => previewForm.remove(), 1000)
+    })
+
     // Function to escape HTML entities
     function escapeHtml(text) {
         if (typeof text !== 'string') return text

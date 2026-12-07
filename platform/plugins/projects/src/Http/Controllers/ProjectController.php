@@ -2,14 +2,21 @@
 
 namespace Botble\Projects\Http\Controllers;
 
+use Botble\Base\Enums\BaseStatusEnum;
 use Botble\Base\Http\Actions\DeleteResourceAction;
 use Botble\Base\Http\Controllers\BaseController;
 use Botble\Projects\Forms\ProjectForm;
+use Botble\Projects\Http\Requests\ProjectPreviewRequest;
 use Botble\Projects\Http\Requests\ProjectRequest;
 use Botble\Projects\Models\Project;
+use Botble\Projects\Models\ProjectCategory;
 use Botble\Projects\Models\ProjectTag;
 use Botble\Projects\Tables\ProjectTable;
+use Botble\SeoHelper\Facades\SeoHelper;
+use Botble\Theme\Facades\Theme;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -52,6 +59,53 @@ class ProjectController extends BaseController
         $this->pageTitle(trans('core/base::forms.edit_item', ['name' => $project->title]));
 
         return ProjectForm::createFromModel($project)->renderForm();
+    }
+
+    public function preview(Project $project, ProjectPreviewRequest $request): Response
+    {
+        $data = $request->validated();
+
+        $project = clone $project;
+        $project->fill(Arr::only($data, [
+            'title',
+            'image',
+            'cover',
+            'year',
+            'tagline',
+            'content',
+            'category_id',
+        ]));
+
+        $project->setRelation(
+            'category',
+            $project->category_id ? ProjectCategory::query()->find($project->category_id) : null
+        );
+
+        $tagNames = collect(explode(',', (string) ($data['tag_names'] ?? '')))
+            ->map(static fn (string $name): string => trim($name))
+            ->filter()
+            ->unique()
+            ->map(static fn (string $name): ProjectTag => new ProjectTag(['name' => $name]))
+            ->values();
+
+        $project->setRelation('tags', $tagNames);
+
+        $previousProject = Project::query()
+            ->where('status', BaseStatusEnum::PUBLISHED)
+            ->where('id', '<', $project->getKey())
+            ->orderByDesc('id')
+            ->first();
+
+        $nextProject = Project::query()
+            ->where('status', BaseStatusEnum::PUBLISHED)
+            ->where('id', '>', $project->getKey())
+            ->orderBy('id')
+            ->first();
+
+        SeoHelper::setTitle($project->title);
+        Theme::layout('project');
+
+        return Theme::scope('project', compact('project', 'previousProject', 'nextProject'))->render();
     }
 
     public function update(Project $project, ProjectRequest $request)

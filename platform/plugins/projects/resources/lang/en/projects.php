@@ -5,6 +5,7 @@ return [
     'project' => 'Project',
     'create' => 'Create project',
     'edit' => 'Edit project',
+    'preview_in_new_tab' => 'Preview in new tab',
     'categories' => 'Categories',
     'category' => 'Category',
     'create_category' => 'Create category',

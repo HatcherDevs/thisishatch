@@ -12,6 +12,7 @@ Route::group(['namespace' => 'Botble\\Projects\\Http\\Controllers'], function ()
             Route::resource('', ProjectController::class)->parameters(['' => 'project']);
 
             Route::group(['permission' => 'projects.edit'], function (): void {
+                Route::post('{project}/preview', [ProjectController::class, 'preview'])->name('preview');
                 Route::get('{project}/move-up', [ProjectController::class, 'moveUp'])->name('move-up');
                 Route::get('{project}/move-down', [ProjectController::class, 'moveDown'])->name('move-down');
                 Route::post('reorder', [ProjectController::class, 'reorder'])->name('reorder');
