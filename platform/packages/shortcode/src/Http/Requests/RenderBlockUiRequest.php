@@ -9,9 +9,10 @@ class RenderBlockUiRequest extends Request
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string'],
-            'attributes' => ['nullable', 'array'],
-            'attributes.*' => ['nullable', 'string'],
+            'name' => ['required', 'string', 'max:100'],
+            'attributes' => ['nullable', 'array', 'max:30'],
+            'attributes.*' => ['nullable', 'string', 'max:5000'],
+            'content' => ['nullable', 'string', 'max:20000'],
         ];
     }
 }

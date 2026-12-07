@@ -36,6 +36,296 @@ $(() => {
         return text.replace(/[&<>"']/g, function (m) { return map[m] })
     }
 
+    function buildPreviewDocument(html) {
+        const previewDocument = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html')
+
+        previewDocument.querySelectorAll('script').forEach((script) => script.remove())
+        previewDocument.querySelectorAll('*').forEach((element) => {
+            Array.from(element.attributes)
+                .filter((attribute) => /^on/i.test(attribute.name))
+                .forEach((attribute) => element.removeAttribute(attribute.name))
+        })
+
+        previewDocument
+            .querySelectorAll('section.pd2-video, section.pd2-midtext, section.pd2-fullimg, section.pd2-grid, section.pd2-three-inline, section.pd2-slides')
+            .forEach((section) => {
+                section.classList.add(section.classList.contains('pd2-three-inline') ? 'pd2-three-inline-nm' : 'np-content')
+            })
+
+        const styles = (window.BB_SHORTCODE_PREVIEW?.styles || [])
+            .map((style) => '<link rel="stylesheet" href="' + escapeHtml(style) + '">')
+            .join('')
+        const scripts = (window.BB_SHORTCODE_PREVIEW?.scripts || [])
+            .map((script) => '<script src="' + escapeHtml(script) + '"><\/script>')
+            .join('')
+        const sliderInitializer = '<script>' +
+            'if (typeof window.Swiper === "function") { document.querySelectorAll(".pd2-slides .pd2-slides-swiper").forEach(function (slider) { var slideCount = slider.querySelectorAll(".swiper-slide").length; new window.Swiper(slider, { slidesPerView: "auto", spaceBetween: 16, breakpoints: { 768: { slidesPerView: 2, spaceBetween: 20 }, 1024: { slidesPerView: 3, spaceBetween: 22 } }, loop: slideCount > 3, grabCursor: true, keyboard: { enabled: true } }); }); } ' +
+            '(function () { var scheduled = false; var content = document.getElementById("main"); function reportHeight() { scheduled = false; if (!content) { return; } var bounds = content.getBoundingClientRect(); var height = Math.max(content.scrollHeight, content.offsetHeight, bounds.bottom + window.scrollY); window.parent.postMessage({ type: "shortcode-preview-height", height: height }, "*"); } function scheduleReport() { if (!scheduled) { scheduled = true; window.setTimeout(reportHeight, 0); } } if (content && typeof ResizeObserver === "function") { var observer = new ResizeObserver(scheduleReport); observer.observe(content); content.querySelectorAll("img").forEach(function (image) { observer.observe(image); }); window.__shortcodePreviewResizeObserver = observer; } if (content && typeof MutationObserver === "function") { var mutations = new MutationObserver(scheduleReport); mutations.observe(content, { childList: true, subtree: true, attributes: true, characterData: true }); window.__shortcodePreviewMutationObserver = mutations; } window.addEventListener("load", scheduleReport); window.addEventListener("resize", scheduleReport); document.addEventListener("load", scheduleReport, true); if (document.fonts && document.fonts.ready) { document.fonts.ready.then(scheduleReport); } scheduleReport(); })();' +
+            '<\/script>'
+        const viewportResizeListener = '<script>window.addEventListener("message", function (event) { if (event.source === window.parent && event.data && event.data.type === "shortcode-preview-resize") { document.querySelectorAll(".pd2-slides .pd2-slides-swiper").forEach(function (slider) { if (slider.swiper) { slider.swiper.setBreakpoint(); slider.swiper.updateSize(); slider.swiper.updateSlides(); } }); } });<\/script>'
+
+        return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+            styles +
+            '</head><body><main id="main" class="pd2-page" style="padding-top: 24px"><div class="container w-md-75"><section class="pd2-intro"><div class="project-content pb-5">' +
+            previewDocument.body.innerHTML +
+            '</div></section></div></main>' + scripts + sliderInitializer + viewportResizeListener + '</body></html>'
+    }
+
+    function initializeInlineShortcodePreviews(editor) {
+        const editable = editor?.ui?.view?.editable?.element
+        const editorId = editor?.sourceElement?.id
+
+        if (!editable || editorId !== 'content' || editable.dataset.inlineShortcodePreviewReady === 'true') {
+            return
+        }
+
+        editable.dataset.inlineShortcodePreviewReady = 'true'
+        let timeout
+        let latestRequestId = 0
+        let currentViewport = 'fit'
+
+        const notifyCarouselViewport = (frame) => {
+            window.setTimeout(() => {
+                frame.contentWindow?.postMessage({ type: 'shortcode-preview-resize' }, '*')
+            }, 0)
+        }
+
+        const applyPreviewViewport = (frame) => {
+            const stage = frame.parentElement
+
+            if (!stage) {
+                return
+            }
+
+            if (currentViewport === 'fit') {
+                frame.style.setProperty('width', '100%', 'important')
+                frame.style.setProperty('max-width', '100%', 'important')
+                frame.style.setProperty('flex', '0 1 100%', 'important')
+                frame.style.transform = 'none'
+                stage.style.height = 'auto'
+                notifyCarouselViewport(frame)
+                return
+            }
+
+            const viewportWidth = currentViewport === 'tablet' ? 768 : 390
+            const scale = Math.min(1, stage.clientWidth / viewportWidth)
+
+            frame.style.setProperty('width', viewportWidth + 'px', 'important')
+            frame.style.setProperty('max-width', 'none', 'important')
+            frame.style.setProperty('flex', '0 0 ' + viewportWidth + 'px', 'important')
+            frame.style.transform = 'scale(' + scale + ')'
+            frame.style.transformOrigin = 'top center'
+            stage.style.height = Math.max(frame.offsetHeight * scale, 160) + 'px'
+            notifyCarouselViewport(frame)
+        }
+
+        const updatePreviewHeight = (frame, height) => {
+            const nextHeight = Math.max(Math.ceil(height) + 16, 160) + 'px'
+
+            if (frame.style.height === nextHeight) {
+                return
+            }
+
+            frame.style.height = nextHeight
+            applyPreviewViewport(frame)
+        }
+
+        window.addEventListener('message', (event) => {
+            if (event.data?.type !== 'shortcode-preview-height' || !Number.isFinite(event.data.height)) {
+                return
+            }
+
+            const frame = Array.from(editable.querySelectorAll('iframe.bb-shortcode-inline-preview'))
+                .find((previewFrame) => previewFrame.contentWindow === event.source)
+
+            if (frame) {
+                updatePreviewHeight(frame, event.data.height)
+            }
+        })
+
+        const shortcodeButton = document.querySelector('[data-result="content"][data-bb-toggle="shortcode-list-modal"]')
+        const toolbar = shortcodeButton?.closest('.btn-list')
+
+        if (toolbar && !toolbar.querySelector('[data-shortcode-preview-viewport]')) {
+            const viewportControls = document.createElement('div')
+            viewportControls.className = 'btn-group btn-group-sm shortcode-preview-viewport-controls'
+            viewportControls.setAttribute('role', 'group')
+            viewportControls.setAttribute('aria-label', 'Preview viewport')
+
+                ;[
+                    { label: 'Desktop', value: 'fit' },
+                    { label: 'Tablet', value: 'tablet' },
+                    { label: 'Mobile', value: 'phone' },
+                ].forEach(({ label, value }) => {
+                    const button = document.createElement('button')
+                    button.type = 'button'
+                    button.className = 'btn btn-sm btn-outline-secondary'
+                    button.dataset.shortcodePreviewViewport = value
+                    button.setAttribute('aria-pressed', value === currentViewport ? 'true' : 'false')
+                    button.setAttribute('aria-label', label + ' preview')
+                    button.title = label + ' preview'
+                    button.innerHTML = window.BB_SHORTCODE_PREVIEW.icons[value]
+                    button.querySelector('svg')?.setAttribute('aria-hidden', 'true')
+                    viewportControls.appendChild(button)
+                })
+
+            viewportControls.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-shortcode-preview-viewport]')
+
+                if (!button) {
+                    return
+                }
+
+                currentViewport = button.dataset.shortcodePreviewViewport
+                viewportControls.querySelectorAll('[data-shortcode-preview-viewport]').forEach((control) => {
+                    control.setAttribute('aria-pressed', control === button ? 'true' : 'false')
+                })
+                editable.querySelectorAll('iframe.bb-shortcode-inline-preview').forEach(applyPreviewViewport)
+            })
+
+            toolbar.appendChild(viewportControls)
+        }
+
+        editor.conversion.for('editingDowncast').elementToElement({
+            model: 'shortcode',
+            view: (modelElement, { writer }) => {
+                const code = Array.from(modelElement.getChildren())
+                    .map((child) => child.data || '')
+                    .join('')
+                const match = code.match(/^\[([a-zA-Z0-9_-]+)/)
+                const name = match ? match[1] : 'shortcode'
+                const label = window.BB_SHORTCODES?.[name] || name
+                const widget = writer.createContainerElement('code', {
+                    code,
+                    class: 'bb-shortcode bb-shortcode-inline',
+                    'data-shortcode-name': label,
+                    style: 'display:block;width:100%;padding:0;border:0;background:transparent;color:transparent;font-family:inherit;font-size:0;line-height:0;white-space:normal;',
+                })
+                const stage = writer.createContainerElement('div', {
+                    class: 'bb-shortcode-preview-stage',
+                    style: 'display:flex;width:100%;justify-content:center;overflow:hidden;',
+                })
+                const frame = writer.createRawElement('iframe', {
+                    class: 'bb-shortcode-inline-preview',
+                    'data-shortcode-code': code,
+                    title: 'Preview: ' + label,
+                    sandbox: 'allow-scripts',
+                    style: 'display:block;width:100%;height:220px;min-height:160px;border:0;background:#fff;pointer-events:auto;',
+                }, (domElement) => {
+                    domElement.addEventListener('load', () => {
+                        const previewDocument = domElement.contentDocument
+
+                        if (!previewDocument) {
+                            return
+                        }
+
+                        const height = Math.max(
+                            previewDocument.documentElement.scrollHeight,
+                            previewDocument.body.scrollHeight
+                        )
+
+                        updatePreviewHeight(domElement, height)
+                    })
+                })
+
+                writer.insert(writer.createPositionAt(stage, 0), frame)
+                writer.insert(writer.createPositionAt(widget, 0), stage)
+                writer.setAttribute('contenteditable', 'false', widget)
+                writer.addClass('ck-widget', widget)
+                writer.setCustomProperty('widget', true, widget)
+                writer.setCustomProperty('widgetLabel', [label], widget)
+                widget.getFillerOffset = () => null
+
+                return widget
+            },
+            converterPriority: 'high',
+        })
+
+        const shortcodeElements = editor.model.createRangeIn(editor.model.document.getRoot()).getItems()
+
+        for (const item of shortcodeElements) {
+            if (item.is('element', 'shortcode')) {
+                editor.editing.reconvertItem(item)
+            }
+        }
+
+        const renderPreviews = () => {
+            const requestId = ++latestRequestId
+            const widgets = Array.from(editable.querySelectorAll('.bb-shortcode'))
+                .map((widget) => ({ widget, code: widget.getAttribute('code') || '' }))
+                .filter(({ code }) => code)
+
+            if (!widgets.length) {
+                return
+            }
+
+            $httpClient
+                .make()
+                .post(window.BB_SHORTCODE_PREVIEW.codesUrl, {
+                    codes: widgets.map(({ code }) => code),
+                })
+                .then(({ data }) => {
+                    if (requestId !== latestRequestId) {
+                        return
+                    }
+
+                    const previews = Array.isArray(data.data) ? data.data : []
+
+                    widgets.forEach(({ widget, code }, index) => {
+                        if (widget.isConnected && widget.getAttribute('code') === code) {
+                            const frame = widget.querySelector('iframe.bb-shortcode-inline-preview')
+
+                            if (frame && frame.dataset.previewCode !== code) {
+                                frame.dataset.previewCode = code
+                                frame.srcdoc = buildPreviewDocument(previews[index] || '<p>No preview is available.</p>')
+                                applyPreviewViewport(frame)
+                            }
+                        }
+                    })
+                })
+                .catch(() => {
+                    if (requestId !== latestRequestId) {
+                        return
+                    }
+
+                    widgets.forEach(({ widget, code }) => {
+                        if (widget.isConnected && widget.getAttribute('code') === code) {
+                            const frame = widget.querySelector('iframe.bb-shortcode-inline-preview')
+
+                            if (frame) {
+                                frame.srcdoc = buildPreviewDocument('<p>Preview unavailable.</p>')
+                            }
+                        }
+                    })
+                })
+        }
+
+        const queuePreviewUpdate = () => {
+            window.clearTimeout(timeout)
+            timeout = window.setTimeout(() => {
+                renderPreviews()
+            }, 350)
+        }
+
+        editor.model.document.on('change:data', queuePreviewUpdate)
+        renderPreviews()
+    }
+
+    function findProjectContentEditor(attempt = 0) {
+        const editor = window.EDITOR?.CKEDITOR?.content
+
+        if (editor) {
+            initializeInlineShortcodePreviews(editor)
+            return
+        }
+
+        if (attempt < 50) {
+            window.setTimeout(() => findProjectContentEditor(attempt + 1), 100)
+        }
+    }
+
+    findProjectContentEditor()
+
     $('[data-bb-toggle="shortcode-item-radio"]').on('change', () => {
         $('[data-bb-toggle="shortcode-use"]').prop('disabled', false).removeClass('disabled')
     })

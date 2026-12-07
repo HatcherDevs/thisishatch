@@ -5,11 +5,13 @@ namespace Botble\Shortcode\Http\Controllers;
 use Botble\Base\Facades\Html;
 use Botble\Base\Forms\FormAbstract;
 use Botble\Base\Http\Controllers\BaseController;
+use Botble\Base\Http\Responses\BaseHttpResponse;
 use Botble\Shortcode\Events\ShortcodeAdminConfigRendering;
 use Botble\Shortcode\Facades\Shortcode;
 use Botble\Shortcode\Forms\ShortcodeForm;
 use Botble\Shortcode\Http\Requests\GetShortcodeDataRequest;
 use Botble\Shortcode\Http\Requests\RenderBlockUiRequest;
+use Botble\Shortcode\Http\Requests\ShortcodeCodesPreviewRequest;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Support\Arr;
@@ -17,6 +19,30 @@ use Illuminate\Support\Facades\Cache;
 
 class ShortcodeController extends BaseController
 {
+    public function ajaxPreviewCodes(ShortcodeCodesPreviewRequest $request): BaseHttpResponse
+    {
+        $registeredShortcodes = Shortcode::getAll();
+        $previews = [];
+
+        foreach ($request->input('codes') as $code) {
+            if (! preg_match('/^\[([a-zA-Z0-9_-]+)(?=[\s\]\/])/', $code, $matches)) {
+                $previews[] = '';
+
+                continue;
+            }
+
+            if (! isset($registeredShortcodes[$matches[1]])) {
+                $previews[] = '';
+
+                continue;
+            }
+
+            $previews[] = Shortcode::compile($code, true)->toHtml();
+        }
+
+        return $this->httpResponse()->setData($previews);
+    }
+
     public function ajaxGetAdminConfig(?string $key, GetShortcodeDataRequest $request)
     {
         ShortcodeAdminConfigRendering::dispatch();
@@ -25,7 +51,7 @@ class ShortcodeController extends BaseController
 
         $key = $key ?: $request->input('key');
 
-        $data = Arr::get($registered, $key . '.admin_config');
+        $data = Arr::get($registered, $key.'.admin_config');
 
         $attributes = [];
         $content = null;
@@ -39,7 +65,7 @@ class ShortcodeController extends BaseController
         if ($data instanceof Closure || is_callable($data)) {
             $data = call_user_func($data, $attributes, $content);
 
-            if ($modifier = Arr::get($registered, $key . '.admin_config_modifier')) {
+            if ($modifier = Arr::get($registered, $key.'.admin_config_modifier')) {
                 $data = call_user_func($modifier, $data, $attributes, $content);
             }
 
@@ -76,7 +102,7 @@ class ShortcodeController extends BaseController
         $attributes = $request->input('attributes', []);
 
         // Create a cache key based on the shortcode name and attributes
-        $cacheKey = 'shortcode_' . md5($name . serialize($attributes));
+        $cacheKey = 'shortcode_'.md5($name.serialize($attributes));
 
         if (! setting('shortcode_cache_enabled', false)) {
             $code = Shortcode::generateShortcode($name, $attributes);

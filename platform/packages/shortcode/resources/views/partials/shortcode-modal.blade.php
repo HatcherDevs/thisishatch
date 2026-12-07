@@ -19,7 +19,61 @@
                 ],
             )->toArray(),
     ) !!}
+    window.BB_SHORTCODE_PREVIEW = {!! Js::from([
+        'codesUrl' => route('short-codes.ajax-preview-codes'),
+        'icons' => [
+            'fit' => \Botble\Icon\Facades\Icon::render('ti ti-device-desktop'),
+            'tablet' => \Botble\Icon\Facades\Icon::render('ti ti-device-tablet'),
+            'phone' => \Botble\Icon\Facades\Icon::render('ti ti-device-mobile'),
+        ],
+        'styles' => [
+            asset('themes/hatch-concept-studio/css/bootstrap.min.css') .
+            '?v=' .
+            theme_asset_version('css/bootstrap.min.css'),
+            asset('themes/hatch-concept-studio/css/about.css') . '?v=' . theme_asset_version('css/about.css'),
+            asset('themes/hatch-concept-studio/css/swiper-bundle.min.css') .
+            '?v=' .
+            theme_asset_version('css/swiper-bundle.min.css'),
+            asset('themes/hatch-concept-studio/css/project-details-2.css') .
+            '?v=' .
+            theme_asset_version('css/project-details-2.css'),
+        ],
+        'scripts' => [
+            asset('themes/hatch-concept-studio/js/swiper-bundle.min.js') .
+            '?v=' .
+            theme_asset_version('js/swiper-bundle.min.js'),
+        ],
+    ]) !!}
 </script>
+
+<style>
+    .ck-editor__editable_inline .bb-shortcode-inline {
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        color: transparent !important;
+        font-size: 0 !important;
+        line-height: 0 !important;
+    }
+
+    .ck-editor__editable_inline .bb-shortcode-inline::after {
+        display: none !important;
+    }
+
+    .shortcode-preview-viewport-controls .btn {
+        display: inline-flex;
+        width: 36px;
+        height: 36px;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+    }
+
+    .shortcode-preview-viewport-controls svg {
+        width: 18px;
+        height: 18px;
+    }
+</style>
 
 <x-core::modal :title="trans('packages/shortcode::shortcode.ui-blocks')" id="shortcode-list-modal" class="shortcode-list-modal" size="full" :scrollable="true">
     <x-core::form.text-input type="search" name="search" :placeholder="trans('packages/shortcode::shortcode.search')" :group-flat="true">
