@@ -31,7 +31,7 @@ class ProjectController extends BaseController
 
     public function store(ProjectRequest $request)
     {
-        $this->mergeVideosJson($request);
+        $this->mergeCheckboxFields($request);
 
         $form = ProjectForm::create();
         $form->setRequest($request)->save();
@@ -56,7 +56,7 @@ class ProjectController extends BaseController
 
     public function update(Project $project, ProjectRequest $request)
     {
-        $this->mergeVideosJson($request);
+        $this->mergeCheckboxFields($request);
 
         ProjectForm::createFromModel($project)->setRequest($request)->save();
 
@@ -136,13 +136,9 @@ class ProjectController extends BaseController
         return $this->httpResponse()->withUpdatedSuccessMessage();
     }
 
-    protected function mergeVideosJson(ProjectRequest $request): void
+    protected function mergeCheckboxFields(ProjectRequest $request): void
     {
-        $json = $request->input('videos_json', '[]');
-        $videos = json_decode($json, true);
         $request->merge([
-            'videos' => is_array($videos) ? $videos : [],
-            'gallery_images' => array_values(array_filter((array) $request->input('gallery_images', []))),
             'highlight' => $request->boolean('highlight'),
         ]);
     }

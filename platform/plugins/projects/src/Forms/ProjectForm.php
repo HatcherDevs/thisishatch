@@ -5,7 +5,6 @@ namespace Botble\Projects\Forms;
 use Botble\Base\Forms\FieldOptions\ContentFieldOption;
 use Botble\Base\Forms\FieldOptions\HtmlFieldOption;
 use Botble\Base\Forms\FieldOptions\MediaImageFieldOption;
-use Botble\Base\Forms\FieldOptions\MediaImagesFieldOption;
 use Botble\Base\Forms\FieldOptions\NameFieldOption;
 use Botble\Base\Forms\FieldOptions\OnOffFieldOption;
 use Botble\Base\Forms\FieldOptions\SelectFieldOption;
@@ -16,7 +15,6 @@ use Botble\Base\Forms\FieldOptions\TextFieldOption;
 use Botble\Base\Forms\Fields\EditorField;
 use Botble\Base\Forms\Fields\HtmlField;
 use Botble\Base\Forms\Fields\MediaImageField;
-use Botble\Base\Forms\Fields\MediaImagesField;
 use Botble\Base\Forms\Fields\OnOffCheckboxField;
 use Botble\Base\Forms\Fields\SelectField;
 use Botble\Base\Forms\Fields\TagField;
@@ -37,8 +35,6 @@ class ProjectForm extends FormAbstract
 
         $tagValue = null;
         $model = $this->getModel();
-        $videos = (array) data_get($model, 'videos', []);
-        $galleryImages = array_filter((array) data_get($model, 'gallery_images', []));
         $highlight = (bool) data_get($model, 'highlight', false);
 
         if ($model instanceof Project && $model->exists) {
@@ -75,14 +71,6 @@ class ProjectForm extends FormAbstract
                 ContentFieldOption::make()
                     ->label(trans('plugins/projects::projects.form.content'))
                     ->allowedShortcodes()
-            )
-            ->add(
-                'videos_ui',
-                HtmlField::class,
-                HtmlFieldOption::make()
-                    ->view('plugins/projects::forms.videos-field', [
-                        'videos' => $videos,
-                    ])
             )
             ->add(
                 'highlight',
@@ -147,13 +135,6 @@ class ProjectForm extends FormAbstract
                 'cover',
                 MediaImageField::class,
                 MediaImageFieldOption::make()->label(trans('plugins/projects::projects.form.cover'))
-            )
-            ->add(
-                'gallery_images[]',
-                MediaImagesField::class,
-                MediaImagesFieldOption::make()
-                    ->label(trans('plugins/projects::projects.form.gallery_images'))
-                    ->values($galleryImages)
             )
             ->setBreakFieldPoint('status');
     }
