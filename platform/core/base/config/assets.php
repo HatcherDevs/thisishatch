@@ -7,7 +7,8 @@
 return [
     'offline' => env('ASSETS_OFFLINE', true),
     'enable_version' => env('ASSETS_ENABLE_VERSION', true),
-    'version' => env('ASSETS_VERSION'),
+    // Cache-busting version: changes every minute (YYYYMMDDHHmm) so edited assets are always re-fetched.
+    'version' => env('ASSETS_VERSION', date('YmdHi')),
     'scripts' => [
         'core-ui',
         'excanvas',

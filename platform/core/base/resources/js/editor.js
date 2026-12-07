@@ -233,6 +233,13 @@ class EditorManagement {
 
                 window.editor = editor
 
+                // Prevent a shortcode widget from being dragged/nested inside another shortcode.
+                editor.model.schema.addChildCheck((context, childDefinition) => {
+                    if (childDefinition.name === 'shortcode' && context.endsWith('shortcode')) {
+                        return false
+                    }
+                })
+
                 this.CKEDITOR[element] = editor
 
                 const minHeight = $('#' + element).prop('rows') * 90
