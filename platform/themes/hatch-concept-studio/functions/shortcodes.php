@@ -501,6 +501,7 @@ Event::listen(RouteMatched::class, function (): void {
                         __('Select the required number of images for the selected layout. The slides layout displays all of the selected images.')
                     )
                     ->values(hatch_media_images_value($attributes['images'] ?? []))
+                    ->enableCrop()
             );
     });
     // ----------------------------------------------------------------

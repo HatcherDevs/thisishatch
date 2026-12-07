@@ -8,6 +8,8 @@ class MediaImagesFieldOption extends FormFieldOptions
 {
     protected array|string|bool|null $selected = null;
 
+    protected bool $enableCrop = false;
+
     public static function make(): static
     {
         return parent::make()
@@ -26,6 +28,13 @@ class MediaImagesFieldOption extends FormFieldOptions
         return $this->selected($selected);
     }
 
+    public function enableCrop(bool $enableCrop = true): static
+    {
+        $this->enableCrop = $enableCrop;
+
+        return $this;
+    }
+
     public function getSelected(): array|string|bool|null
     {
         return $this->selected;
@@ -34,6 +43,8 @@ class MediaImagesFieldOption extends FormFieldOptions
     public function toArray(): array
     {
         $data = parent::toArray();
+
+        $data['enable_crop'] = $this->enableCrop;
 
         if (isset($this->selected)) {
             $data['selected'] = $this->getSelected();

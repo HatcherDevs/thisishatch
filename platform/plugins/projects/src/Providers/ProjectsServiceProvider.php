@@ -159,6 +159,7 @@ class ProjectsServiceProvider extends ServiceProvider
                             ->values(
                                 $attributes['images'] ?? []
                             )
+                            ->enableCrop()
                     );
             }
         );
