@@ -26,6 +26,12 @@
             'tablet' => \Botble\Icon\Facades\Icon::render('ti ti-device-tablet'),
             'phone' => \Botble\Icon\Facades\Icon::render('ti ti-device-mobile'),
         ],
+        'actions' => [
+            'edit' => \Botble\Icon\Facades\Icon::render('ti ti-pencil'),
+            'up' => \Botble\Icon\Facades\Icon::render('ti ti-arrow-up'),
+            'down' => \Botble\Icon\Facades\Icon::render('ti ti-arrow-down'),
+            'delete' => \Botble\Icon\Facades\Icon::render('ti ti-trash'),
+        ],
         'styles' => [
             asset('themes/hatch-concept-studio/css/bootstrap.min.css') .
             '?v=' .
@@ -72,6 +78,42 @@
     .shortcode-preview-viewport-controls svg {
         width: 18px;
         height: 18px;
+    }
+
+    .shortcode-preview-inline-toolbar {
+        position: fixed;
+        z-index: 1080;
+        display: inline-flex;
+        gap: 2px;
+        padding: 4px;
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
+    }
+
+    .shortcode-preview-inline-toolbar[hidden] {
+        display: none;
+    }
+
+    .shortcode-preview-inline-toolbar .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 10px;
+        font-size: 13px;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .shortcode-preview-inline-toolbar svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .shortcode-preview-inline-toolbar [data-shortcode-action='delete'] {
+        color: #d63939;
     }
 </style>
 

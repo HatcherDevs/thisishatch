@@ -103,6 +103,7 @@ $(() => {
         const styles = (window.BB_SHORTCODE_PREVIEW?.styles || [])
             .map((style) => '<link rel="stylesheet" href="' + escapeHtml(style) + '">')
             .join('')
+        const interactionStyles = '<style>html,body,html *{cursor:auto!important}.pd2-slides .swiper{cursor:grab!important}.pd2-slides .swiper:active{cursor:grabbing!important}</style>'
         const scripts = (window.BB_SHORTCODE_PREVIEW?.scripts || [])
             .map((script) => '<script src="' + escapeHtml(script) + '"><\/script>')
             .join('')
@@ -111,12 +112,13 @@ $(() => {
             '(function () { var scheduled = false; var content = document.getElementById("main"); function reportHeight() { scheduled = false; if (!content) { return; } var bounds = content.getBoundingClientRect(); var height = Math.max(content.scrollHeight, content.offsetHeight, bounds.bottom + window.scrollY); window.parent.postMessage({ type: "shortcode-preview-height", height: height }, "*"); } function scheduleReport() { if (!scheduled) { scheduled = true; window.setTimeout(reportHeight, 0); } } if (content && typeof ResizeObserver === "function") { var observer = new ResizeObserver(scheduleReport); observer.observe(content); content.querySelectorAll("img").forEach(function (image) { observer.observe(image); }); window.__shortcodePreviewResizeObserver = observer; } if (content && typeof MutationObserver === "function") { var mutations = new MutationObserver(scheduleReport); mutations.observe(content, { childList: true, subtree: true, attributes: true, characterData: true }); window.__shortcodePreviewMutationObserver = mutations; } window.addEventListener("load", scheduleReport); window.addEventListener("resize", scheduleReport); document.addEventListener("load", scheduleReport, true); if (document.fonts && document.fonts.ready) { document.fonts.ready.then(scheduleReport); } scheduleReport(); })();' +
             '<\/script>'
         const viewportResizeListener = '<script>window.addEventListener("message", function (event) { if (event.source === window.parent && event.data && event.data.type === "shortcode-preview-resize") { document.querySelectorAll(".pd2-slides .pd2-slides-swiper").forEach(function (slider) { if (slider.swiper) { slider.swiper.setBreakpoint(); slider.swiper.updateSize(); slider.swiper.updateSlides(); } }); } });<\/script>'
+        const widgetSelectionListener = '<script>document.addEventListener("click", function (event) { if (event.target.closest("button,a,input,video,audio")) { return; } window.parent.postMessage({ type: "shortcode-preview-select" }, "*"); }, true);<\/script>'
 
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-            styles +
+            styles + interactionStyles +
             '</head><body><main id="main" class="pd2-page" style="padding-top: 24px"><div class="container w-md-75"><section class="pd2-intro"><div class="project-content pb-5">' +
             previewDocument.body.innerHTML +
-            '</div></section></div></main>' + scripts + sliderInitializer + viewportResizeListener + '</body></html>'
+            '</div></section></div></main>' + scripts + sliderInitializer + viewportResizeListener + widgetSelectionListener + '</body></html>'
     }
 
     function initializeInlineShortcodePreviews(editor) {
@@ -178,7 +180,223 @@ $(() => {
             applyPreviewViewport(frame)
         }
 
+        const shortcodeToolbar = document.createElement('div')
+        shortcodeToolbar.className = 'shortcode-preview-inline-toolbar'
+        shortcodeToolbar.setAttribute('role', 'toolbar')
+        shortcodeToolbar.setAttribute('aria-label', 'Shortcode actions')
+        shortcodeToolbar.hidden = true
+
+            ;[
+                { action: 'edit', label: 'Edit' },
+                { action: 'up', label: 'Move up' },
+                { action: 'down', label: 'Move down' },
+                { action: 'delete', label: 'Delete' },
+            ].forEach(({ action, label }) => {
+                const button = document.createElement('button')
+                button.type = 'button'
+                button.className = 'btn btn-sm btn-light'
+                button.dataset.shortcodeAction = action
+                button.setAttribute('aria-label', label)
+                button.title = label
+
+                const icon = window.BB_SHORTCODE_PREVIEW?.actions?.[action]
+
+                if (icon) {
+                    button.innerHTML = icon + '<span>' + label + '</span>'
+                    button.querySelector('svg')?.setAttribute('aria-hidden', 'true')
+                } else {
+                    button.textContent = label
+                }
+
+                button.addEventListener('mousedown', (event) => event.preventDefault())
+                shortcodeToolbar.appendChild(button)
+            })
+
+        document.body.appendChild(shortcodeToolbar)
+
+        const getSelectedShortcode = () => {
+            const element = editor.model.document.selection.getSelectedElement()
+
+            return element && element.is('element', 'shortcode') ? element : null
+        }
+
+        const getShortcodeDomElement = (element) => {
+            const viewElement = editor.editing.mapper.toViewElement(element)
+
+            return viewElement ? editor.editing.view.domConverter.mapViewToDom(viewElement) : null
+        }
+
+        const getShortcodeCode = (element) => {
+            const domElement = getShortcodeDomElement(element)
+
+            return domElement?.getAttribute('code') || ''
+        }
+
+        const hideShortcodeToolbar = () => {
+            shortcodeToolbar.hidden = true
+        }
+
+        const positionShortcodeToolbar = () => {
+            if (document.querySelector('.modal.show')) {
+                hideShortcodeToolbar()
+
+                return
+            }
+
+            const element = getSelectedShortcode()
+            const domElement = element ? getShortcodeDomElement(element) : null
+
+            if (!element || !domElement || !domElement.isConnected) {
+                hideShortcodeToolbar()
+
+                return
+            }
+
+            shortcodeToolbar.hidden = false
+
+            const rect = domElement.getBoundingClientRect()
+            const toolbarRect = shortcodeToolbar.getBoundingClientRect()
+            const gap = 8
+            let top = rect.top - toolbarRect.height - gap
+
+            if (top < gap) {
+                top = rect.bottom + gap
+            }
+
+            top = Math.min(top, window.innerHeight - toolbarRect.height - gap)
+            top = Math.max(gap, top)
+
+            const left = Math.min(Math.max(gap, rect.left), Math.max(gap, window.innerWidth - toolbarRect.width - gap))
+
+            shortcodeToolbar.style.top = top + 'px'
+            shortcodeToolbar.style.left = left + 'px'
+        }
+
+        const moveSelectedShortcode = (direction) => {
+            const element = getSelectedShortcode()
+
+            if (!element) {
+                return
+            }
+
+            const parent = element.parent
+
+            if (!parent) {
+                return
+            }
+
+            const index = parent.getChildIndex(element)
+            const targetIndex = direction === 'up' ? index - 1 : index + 1
+
+            if (targetIndex < 0 || targetIndex >= parent.childCount) {
+                return
+            }
+
+            const target = parent.getChild(targetIndex)
+
+            if (!target) {
+                return
+            }
+
+            editor.model.change((writer) => {
+                writer.move(
+                    writer.createRangeOn(element),
+                    direction === 'up' ? writer.createPositionBefore(target) : writer.createPositionAfter(target),
+                )
+                writer.setSelection(element, 'on')
+            })
+
+            positionShortcodeToolbar()
+        }
+
+        const removeSelectedShortcode = () => {
+            const element = getSelectedShortcode()
+
+            if (!element) {
+                return
+            }
+
+            editor.model.change((writer) => writer.remove(element))
+            hideShortcodeToolbar()
+            editor.editing.view.focus()
+        }
+
+        shortcodeToolbar.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-shortcode-action]')
+
+            if (!button) {
+                return
+            }
+
+            event.preventDefault()
+
+            const element = getSelectedShortcode()
+
+            if (!element) {
+                return
+            }
+
+            const action = button.dataset.shortcodeAction
+
+            if (action === 'edit') {
+                const code = getShortcodeCode(element)
+                const shortcodeName = code.match(/^\[([a-zA-Z0-9_-]+)/)?.[1]
+
+                hideShortcodeToolbar()
+
+                if (shortcodeName) {
+                    document.dispatchEvent(new CustomEvent('ckeditor-bb-shortcode-edit', {
+                        detail: { shortcode: code, name: shortcodeName },
+                    }))
+                }
+
+                return
+            }
+
+            if (action === 'up' || action === 'down') {
+                moveSelectedShortcode(action)
+
+                return
+            }
+
+            if (action === 'delete') {
+                removeSelectedShortcode()
+            }
+        })
+
+        editor.model.document.selection.on('change:range', positionShortcodeToolbar)
+        editor.model.document.selection.on('change:attribute', positionShortcodeToolbar)
+        editor.model.document.on('change:data', positionShortcodeToolbar)
+        editor.editing.view.document.on('blur', hideShortcodeToolbar)
+        editor.editing.view.document.on('focus', positionShortcodeToolbar)
+        window.addEventListener('scroll', positionShortcodeToolbar, true)
+        window.addEventListener('resize', positionShortcodeToolbar)
+
         window.addEventListener('message', (event) => {
+            if (event.data?.type === 'shortcode-preview-select') {
+                const frame = Array.from(editable.querySelectorAll('iframe.bb-shortcode-inline-preview'))
+                    .find((previewFrame) => previewFrame.contentWindow === event.source)
+
+                if (!frame) {
+                    return
+                }
+
+                const widget = frame.closest('.bb-shortcode-inline')
+                const widgetIndex = Array.from(editable.querySelectorAll('.bb-shortcode-inline')).indexOf(widget)
+                const shortcodeElements = Array.from(
+                    editor.model.createRangeIn(editor.model.document.getRoot()).getItems()
+                ).filter((item) => item.is('element', 'shortcode'))
+                const shortcodeElement = shortcodeElements[widgetIndex]
+
+                if (shortcodeElement) {
+                    editor.editing.view.focus()
+                    editor.model.change((writer) => writer.setSelection(shortcodeElement, 'on'))
+                    positionShortcodeToolbar()
+                }
+
+                return
+            }
+
             if (event.data?.type !== 'shortcode-preview-height' || !Number.isFinite(event.data.height)) {
                 return
             }
